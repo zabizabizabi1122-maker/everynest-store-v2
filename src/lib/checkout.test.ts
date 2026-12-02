@@ -122,6 +122,9 @@ describe("describeCheckoutError", () => {
   it("maps known database codes without exposing SQL text", () => {
     expect(describeCheckoutError("P0001")).toContain("stock");
     expect(describeCheckoutError("P0003")).toContain("different details");
+    expect(describeCheckoutError("P0004")).toBe(
+      "You have placed too many orders recently. Please wait before trying again.",
+    );
     expect(describeCheckoutError("42501")).toContain("verify this order");
     expect(describeCheckoutError(undefined)).toBe(
       "Your order could not be placed right now. Please try again.",

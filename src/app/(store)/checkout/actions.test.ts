@@ -104,4 +104,15 @@ describe("placeOrderAction", () => {
     expect(result.status).toBe("error");
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
+
+  it("rejects honeypot submissions before touching the database", async () => {
+    const result = await placeOrderAction(
+      initialCheckoutState,
+      checkoutForm({ company: "spam-bot-value" }),
+    );
+
+    expect(result.status).toBe("error");
+    expect(result.order).toBeNull();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
 });

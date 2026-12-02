@@ -153,7 +153,9 @@ export function describeCheckoutError(code: string | undefined): string {
     case "P0003":
       return "This checkout was already submitted with different details. Please refresh and try again.";
     case "P0001":
-      return "There is not enough stock for an item in your cart, or too many recent orders. Please review and try again.";
+      return "There is not enough stock for an item in your cart. Please review and try again.";
+    case "P0004":
+      return "You have placed too many orders recently. Please wait before trying again.";
     case "23514":
       return "The order could not be placed because it breaks a store rule.";
     case "23505":

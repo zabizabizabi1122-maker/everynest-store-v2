@@ -34,6 +34,18 @@ export async function placeOrderAction(
     notes: formString(formData, "notes"),
   };
 
+  // Honeypot: hidden field bots tend to fill. A filled value means this is not
+  // a real guest submission, so drop it before validation or the database call.
+  if (formString(formData, "company").trim() !== "") {
+    return {
+      status: "error",
+      message: "Your order could not be placed right now. Please try again.",
+      fieldErrors: {},
+      values,
+      order: null,
+    };
+  }
+
   let items: unknown;
   try {
     items = JSON.parse(formString(formData, "items"));

@@ -151,6 +151,7 @@ export function CheckoutForm() {
       >
         <input ref={keyInput} type="hidden" name="idempotencyKey" defaultValue="" />
         <input ref={itemsInput} type="hidden" name="items" defaultValue="[]" />
+        <input type="hidden" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" className="sr-only" value="" />
 
         <h2 className="text-lg font-semibold">Your details</h2>
         <p className="mt-1 text-sm text-[color:var(--muted)]">
