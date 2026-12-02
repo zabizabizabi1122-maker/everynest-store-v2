@@ -72,6 +72,44 @@ In the Supabase Dashboard for the correct project:
 `supabase/config.toml` already contains the equivalent local-stack settings, including
 `enable_confirmations = true` and the template paths, for teams using `supabase start`.
 
+## Supabase Auth built-in rate limits, CAPTCHA and MFA
+
+The Next.js app adds its own app-level login throttle, but **Supabase Auth's own
+rate limits are the real defence against direct API brute force**. Keep the
+following dashboard settings enabled on the project you use:
+
+1. **Authentication → Providers → Email**
+   - Keep the **Email** provider enabled.
+   - Keep **Confirm email** ON.
+   - Keep **Secure password change** ON so a password change ends other sessions.
+   - Keep built-in **Rate limits** ON. Supabase applies provider-level throttling to
+     sign-in, sign-up and token-refresh endpoints; tune the values under
+     **Authentication → Rate limits** when your project exposes custom limits.
+2. **Authentication → Rate limits**
+   - Enable rate limiting for sign-in attempts (per IP / per email).
+   - Enable rate limiting for sign-ups.
+   - Enable rate limiting for OTP / email-link requests.
+   - Keep limits strict enough to stop credential stuffing while not blocking
+     legitimate admins.
+3. **CAPTCHA (recommended)**: enable bot detection / CAPTCHA through the Supabase
+   dashboard integration (for example Cloudflare Turnstile) so automated password
+   login attempts are challenged or dropped.
+4. **MFA (recommended for admin accounts)**: enable TOTP / multi-factor
+   authentication under **Authentication → MFA** so admin credentials are also
+   two-factor protected.
+5. **Authentication → URL Configuration**: Site URL and the `/auth/callback` redirect
+   URLs listed above.
+6. **Authentication → Email Templates**: confirmation, recovery and password-changed
+   notification templates from `supabase/templates/`.
+
+The app-level login throttle (`check_login_allowed` / `record_login_attempt`) remains
+as defence in depth, but the Next.js server calls it through the server-only
+service-role client. Migration
+`supabase/migrations/20261202100000_auth_throttle_revoke.sql` revoked client
+(`anon` / `authenticated` / `public`) EXECUTE on those functions, so clients can no
+longer call them directly and the pseudonymous IP hash is only ever handled server
+side.
+
 ## Database setup
 
 Apply `supabase/migrations/20261123120000_auth_security.sql` before using the new login
@@ -89,6 +127,11 @@ The migration adds only two small private tables:
 
 No passwords, access tokens, refresh tokens, verification tokens, or reset tokens are
 stored in these tables.
+
+A later migration, `supabase/migrations/20261202100000_auth_throttle_revoke.sql`, revokes
+client (`anon` / `authenticated` / `public`) EXECUTE on the login throttle functions; the
+Next.js server now invokes them through the server-only service-role client. Stale failure
+rows are cleaned up aggressively (1 day).
 
 ## Main flows
 

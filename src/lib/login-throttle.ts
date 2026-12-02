@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/types/database.types";
 
 /**
@@ -11,6 +11,10 @@ import type { Database } from "@/types/database.types";
  * It stores only an email and a pseudonymous IP digest - never a password or a
  * token - and always uses generic browser messages so it cannot be used to
  * probe which accounts exist.
+ *
+ * The throttle RPCs are server-only: they accept a pseudonymous client IP hash
+ * and enforce lockouts, so they are invoked through the server-only service
+ * role client. Browser and session clients never execute them directly.
  */
 
 type LoginThrottleDatabase = Database & {
@@ -29,7 +33,9 @@ type LoginThrottleDatabase = Database & {
 };
 
 async function throttleClient(): Promise<SupabaseClient<LoginThrottleDatabase>> {
-  return (await createClient()) as unknown as SupabaseClient<LoginThrottleDatabase>;
+  const adminClient = createAdminClient();
+
+  return adminClient as unknown as SupabaseClient<LoginThrottleDatabase>;
 }
 
 /** Returns false when this email/client pair is temporarily locked out. */

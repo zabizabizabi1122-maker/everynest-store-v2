@@ -4,8 +4,8 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
 }));
 
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn(async () => ({ rpc: mocks.rpc })),
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: vi.fn(() => ({ rpc: mocks.rpc })),
 }));
 
 import { isLoginAllowed, recordLoginAttempt } from "./login-throttle";
