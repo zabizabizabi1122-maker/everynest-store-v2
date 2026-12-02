@@ -100,9 +100,13 @@ export default async function AdminsPage({ searchParams }: AdminsPageProps) {
 
       {canManage && !isServiceRoleConfigured() ? (
         <p className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-          <strong className="font-semibold">Setup note:</strong> creating admins and setting passwords needs the server-only
-          <code className="mx-1 font-mono">SUPABASE_SERVICE_ROLE_KEY</code>
-          in <code className="font-mono">.env.local</code> and Vercel. List, edit, status changes and deletion work with the signed-in session.
+          <strong className="font-semibold">Setup required:</strong> creating an admin account or
+          resetting an admin password needs the server-only{" "}
+          <code className="mx-1 font-mono">SUPABASE_SERVICE_ROLE_KEY</code> key. Add it to{" "}
+          <code className="font-mono">.env.local</code> and to Vercel (Production + Preview), then
+          restart the app or redeploy. Until it is set, admin list / edit / status actions still
+          work with a signed-in session, but admin creation and password resets will show a setup
+          message.
         </p>
       ) : null}
 
