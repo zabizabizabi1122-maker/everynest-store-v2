@@ -4,7 +4,8 @@ A single-store, multi-category e-commerce application (clothes, stationery, shoe
 
 > The project rules and the strict level-by-level roadmap live in [`AGENTS.md`](./AGENTS.md). Read it before changing architecture, schema or security rules.
 
-> **Current checkout model (approved change):** Customers no longer create accounts. Signup, profile/address pages, wishlist, order history and customer review submission were removed. Guests browse and place COD orders directly; `/login` is **admin-only**; only staff/admin can view, search, contact and move orders through `pending → contacted → verified → processing → shipped → delivered` (or `cancelled`). New orders always start at `pending` and are never shown as confirmed. Some level notes below describe the superseded authenticated flow.
+> **Current checkout model (approved change):** Customers no longer create accounts. Signup, profile/address pages, wishlist, order history and customer review submission were removed. Guests browse and place COD orders directly; `/login` is **admin-only**; only staff/admin can view, search, contact and move orders through `pending → contacted → verified → processing → shipped → delivered` (or `cancelled`). New orders always start at `pending` and are never shown as confirmed. Some level notes below describe older authenticated flows and have been updated
+where they now conflict with the approved guest-checkout-only model.
 
 ## Current status
 
@@ -24,7 +25,7 @@ database, and remote CLI commands target the linked project without needing an
 explicit `--remote` URL. The older Tokyo project `nvdwoihhksmqezzebube` is **not**
 used for this store.
 
-**Level 2 — Authentication** (customer portion superseded by guest checkout):
+**Level 2 — Authentication** (customer accounts removed; admin-only sign-in):
 
 - Admin-only login and logout with Supabase Auth (email + password); a password
   sign-in is rejected unless the user's `profiles.role` is `staff` or `admin`
@@ -90,20 +91,23 @@ used for this store.
 
 **Level 8 — Cart, checkout and atomic order placement** is implemented:
 
-- `/cart` and `/checkout` pages; checkout requires a verified login and prefills name/phone from the profile
+- `/cart` and `/checkout` pages; checkout is guest-only and requires no login.
 - COD only — no payment gateway, no card fields, shipping free by default
 - `public.place_order(...)` is one database transaction: aod-checked input, phone normalization, variant row locks in stable id order, server-side prices, historical item snapshots, stock reduction via `private.apply_stock_movement`, and sale ledger rows linked to the order
-- Per-customer idempotency (`UNIQUE (user_id, idempotency_key)`) with a payload fingerprint; a retry returns the original order, while reuse with different details is rejected
+- Global idempotency (`UNIQUE (idempotency_key)`) with a payload fingerprint; a retry returns the original order, while reuse with different details is rejected
 - Bigint order totals are returned as decimal strings and validated with aod before display, so JavaScript never loses precision
-- Customers can only read their own orders; staff can read all orders; nobody has direct write access to order tables
+- Guests submit orders through the public `place_order` RPC and receive the result
+  directly; only staff can read or transition orders, and nobody has direct write
+  access to order tables.
 - 12 unit tests for checkout validation, idempotency keys, error mapping and bigint-safe totals
 
-**Level 9 — Customer and admin order management** is implemented:
+**Level 9 — Admin order management** is implemented:
 
 - `/orders` list with status filters and server-side pagination; `/orders/[id]`
   shows the invoice from immutable snapshots and the delivery details
-- Customers can cancel only their own **pending** order. The target status is
-  fixed in the Server Action; the database re-checks ownership and status.
+- Guests cannot keep or cancel orders themselves: only staff/admin can cancel a
+  **pending** order through the admin transition action, and the database
+  re-checks status.
 - `/admin/orders` list and detail for staff, with the allowed next statuses
   rendered from the same rules the database enforces
 - `public.list_orders`, `public.get_order` and `public.transition_order_status`
@@ -131,20 +135,17 @@ used for this store.
 
 - **Coupons**: `public.validate_coupon(text)` and a 7-arg `public.place_order`
   apply discounts only inside the atomic checkout RPC; the browser never sends
-  a discount amount. Global use limits plus one redemption per customer.
+  a discount amount. Global use limits plus one redemption per order.
   Admin screen at `/admin/coupons`.
 - **Product reviews**: purchase-verified (a delivered order line is required),
-  staff-moderated, and only approved reviews are public. Customers submit via
+  staff-moderated, and only approved reviews are public. Guests with a delivered order submit via
   `public.submit_review` and cannot write the table directly; staff moderate via
   `public.set_review_status`. Product pages show approved reviews and a submit
   form; `/admin/reviews` handles moderation.
-- **Wishlist**: per-user saved products with direct RLS CRUD (no trusted RPC
-  needed). Unique per `(user, product)`; toggle on product pages, list at
-  `/wishlist`, header link for signed-in shoppers.
-- **Saved addresses**: reusable delivery addresses with one default per customer
-  (partial unique index), phone stored in canonical `+92` form, first address
-  auto-default via trigger, default switching through `public.set_default_address`.
-  Manage at `/account/addresses`; the default prefills `/checkout`.
+- **Wishlist**: customer-facing wishlist screens were removed together with the
+  customer accounts; guests have no wishlist.
+- **Saved addresses**: customer-facing saved addresses were removed together with
+  the customer accounts; guests enter delivery details directly at checkout.
 - Staff-only screens re-check `profiles.role` on every request; all new RPCs are
   `SECURITY DEFINER` with a pinned empty `search_path` where they bypass RLS.
 - 165/165 unit tests, clean `tsc`/`eslint`, and live behavior checks: coupons
@@ -170,7 +171,7 @@ used for this store.
   LOW, accepted concerns are documented in `docs/DECISIONS.md`.
 - **Deployment runbook** at `docs/DEPLOYMENT.md`: Vercel setup, production
   Supabase migrations, rollback, backups, PITR, maintenance and approval gates.
-- Final gates: `tsc`, lint, `npm test` (19 files / 171 tests), `npm run build`,
+- Final gates: `tsc`, lint, `npm test` (23 files / 193 tests), `npm run build`,
   `npm audit --omit=dev`, and `seed_verify.sql` all green.
 
 **No hosting or production deployment was performed.** It requires your separate,
@@ -183,9 +184,10 @@ explicit approval (see `docs/DEPLOYMENT.md`).
   — is in [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md).
 - The production build is green and smoke-tested (home page HTTP 200 via
   `next start`).
-- Required environment variables for any deployment: `NEXT_PUBLIC_SUPABASE_URL`
-  and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (never a secret/service-role key in
-  a `NEXT_PUBLIC_*` variable).
+- Required environment variables for any deployment: `NEXT_PUBLIC_SUPABASE_URL` and
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (never a secret/service-role key in a
+  `NEXT_PUBLIC_*` variable), plus the server-only `SUPABASE_SERVICE_ROLE_KEY` for
+  Admin Management (create admin / reset password).
 - Build command: `npm run build`. Start command: `npm run start`.
 
 ## Requirements
@@ -251,7 +253,7 @@ explicit approval (see `docs/DEPLOYMENT.md`).
        delivery), or turn it OFF for instant signup while developing locally;
      - the built-in email sender is rate limited (a few messages per hour), so a
        custom SMTP provider is needed for real use.
-   - Accounts always start as `customer`. Promote the first admin manually, as
+   - Admin accounts always start unverified. Promote the first admin to the `admin` role manually, as
      described under “First admin” below.
 
 6. Start the app:
@@ -274,8 +276,8 @@ explicit approval (see `docs/DEPLOYMENT.md`).
 | `npm test` | Vitest unit tests |
 | `npm run test:e2e` | Playwright storefront flow (needs a disposable Supabase project — see `e2e/`) |
 | `npm run test:smoke` | Anonymous API checks for the catalogue (Level 1) |
-| `npm run test:auth` | Customer auth/profile checks (Level 2, needs a test user) |
-| `npm run test:admin` | Role boundary checks for `/admin` (Level 3, needs three test users) |
+| `npm run test:auth` | Legacy auth/profile smoke checks (Level 2; superseded customer flow, needs a throwaway test user) |
+| `npm run test:admin` | Role boundary checks for `/admin` (Level 3; needs staff + admin test accounts) |
 | `npm run db:start` | Start local Supabase (Docker) |
 | `npm run db:reset` | Re-apply migrations on local Supabase |
 | `npm run db:link` | Link the Supabase project (`-- --project-ref <ref>`) |
@@ -426,7 +428,7 @@ re-running it is safe. Never run it against production.
 
 ### First admin (manual, trusted)
 
-New accounts always start as `customer`. Promote the first admin from the
+Admin accounts always start unverified. Promote the first admin from the
 Supabase Dashboard SQL editor, as a database owner:
 
 ```sql
@@ -442,8 +444,8 @@ Never accept an admin role from signup metadata, forms or client code.
 ```text
 src/
 ├── app/
-│   ├── (store)/         # storefront: home, products list/detail, account
-│   ├── (auth)/          # login, signup + auth Server Actions
+│   ├── (store)/         # storefront: home, products, cart/checkout (guest checkout)
+│   ├── (auth)/          # login + auth Server Actions (admin-only)
 │   ├── admin/           # staff/admin shell: dashboard, categories, products, inventory, suppliers
 │   └── auth/callback/   # email-confirmation code exchange
 ├── components/
@@ -483,13 +485,13 @@ supabase/
   against production. It contains no auth users and no product images.
 - **email delivery** uses Supabase's built-in sender in development, which is
   heavily rate limited. Real confirmation emails need custom SMTP. For local
-  work, turning “Confirm email” off makes signup instant.
+  work, turning “Confirm email” off makes new admin account creation instant.
 - **Password reset / change password is not part of Level 2.** Supabase already
   supports it; the screens belong to a later level and need an approved scope.
 - `npm run test:auth` needs a confirmed throwaway test account in the dev
   project (create it in Authentication → Users). Delete it afterwards.
-- `npm run test:admin` needs three confirmed throwaway accounts (customer, staff,
-  admin). Delete them afterwards. Catalogue mutations (Levels 4 and 5) call the
+- `npm run test:admin` needs two confirmed throwaway accounts (staff + admin).
+  Delete them afterwards. Catalogue mutations (Levels 4 and 5) call the
   same `requireStaff()` guard used by pages, so the action-level check and the
   database refusals above are both exercised.
 - `src/types/database.types.ts` is normally **generated** from the live dev
