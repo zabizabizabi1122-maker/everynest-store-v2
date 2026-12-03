@@ -18,7 +18,7 @@ create extension if not exists pgtap with schema extensions;
 
 set local search_path = extensions, public, pg_catalog;
 
-select plan(12);
+select plan(15);
 
 -- -----------------------------------------------------------------------------
 -- Throttle table: RLS enabled, no client access.
@@ -106,10 +106,26 @@ select is(
   'guest checkout allows a phone under the 5 per hour limit'
 );
 
+select ok(
+  exists (
+    select 1 from public.guest_checkout_throttle
+    where key = 'phone:+923001234567'
+  ),
+  'an allowed checkout records the phone throttle key'
+);
+
+select ok(
+  exists (
+    select 1 from public.guest_checkout_throttle
+    where key = 'hash:client-hash-1'
+  ),
+  'an allowed checkout records the client hash throttle key'
+);
+
 delete from public.guest_checkout_throttle;
 
 insert into public.guest_checkout_throttle (key)
-select 'hash:' || g from generate_series(1, 10) as g;
+select 'hash:client-hash-2' from generate_series(1, 10) as g;
 
 select is(
   public.can_place_guest_order('+923001234567', 'client-hash-2'),
@@ -117,10 +133,18 @@ select is(
   'guest checkout client hash rate limit of 10 per hour is enforced'
 );
 
+select ok(
+  not exists (
+    select 1 from public.guest_checkout_throttle
+    where key = 'phone:+923001234567'
+  ),
+  'a blocked checkout does not record a phone throttle key'
+);
+
 delete from public.guest_checkout_throttle;
 
 insert into public.guest_checkout_throttle (key)
-select 'hash:' || g from generate_series(1, 9) as g;
+select 'hash:client-hash-2' from generate_series(1, 9) as g;
 
 select is(
   public.can_place_guest_order('+923001234567', 'client-hash-2'),

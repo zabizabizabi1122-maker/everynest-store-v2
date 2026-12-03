@@ -92,7 +92,7 @@ used for this store.
 **Level 8 — Cart, checkout and atomic order placement** is implemented:
 
 - `/cart` and `/checkout` pages; checkout is guest-only and requires no login.
-- COD only — no payment gateway, no card fields, shipping free by default
+- Cash on Delivery by default, plus optional Easypaisa or JazzCash hosted checkout (PKR); no card fields are rendered or stored, shipping free by default
 - `public.place_order(...)` is one database transaction: aod-checked input, phone normalization, variant row locks in stable id order, server-side prices, historical item snapshots, stock reduction via `private.apply_stock_movement`, and sale ledger rows linked to the order
 - Global idempotency (`UNIQUE (idempotency_key)`) with a payload fingerprint; a retry returns the original order, while reuse with different details is rejected
 - Bigint order totals are returned as decimal strings and validated with aod before display, so JavaScript never loses precision
@@ -500,7 +500,7 @@ supabase/
   placeholder Supabase URL; regenerate from the real dev project as soon as it
   is linked (`npm run db:types`).
 - **pgTAP is still unexecuted** (no Docker engine here). The CI database job is
-  written but has not been run because this workspace is not a Git repository;
+  written in `.github/workflows/ci.yml` and runs when enabled;
   the local `seed_verify.sql` and catalog checks passed instead.
 - **The v2v job must target a disposable Supabase project**, never production.
   The local run used throwaway SQL-created users to avoid signup rate limits;

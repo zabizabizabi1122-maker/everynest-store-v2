@@ -24,7 +24,7 @@ export const instant = false;
  */
 function AdminShellFallback() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[color:var(--background)] px-6">
+    <div className="admin-theme flex min-h-screen items-center justify-center px-6">
       <p className="text-sm font-medium text-neutral-500">Loading admin panel…</p>
     </div>
   );

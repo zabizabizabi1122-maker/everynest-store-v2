@@ -7,9 +7,11 @@ import { OrderContactLinks } from "@/components/admin/order-contact-links";
 import { OrderTransitionForm } from "@/components/admin/order-transition-form";
 import { secondaryButtonClass } from "@/components/ui/form";
 import { OrderStatusBadge } from "@/components/ui/order-status";
+import { PaymentStatusBadge } from "@/components/ui/payment-status";
 import { requirePermission } from "@/lib/auth";
 import { loadOrder } from "@/lib/order-data";
 import { formatOrderDate, formatOrderPaisa, staffTransitions } from "@/lib/orders";
+import { isOnlinePaymentMethod, paymentMethodLabel } from "@/lib/payments/state";
 import { formatPkr } from "@/lib/money";
 import { uuidSchema } from "@/lib/validators";
 
@@ -51,7 +53,7 @@ export default async function AdminOrderDetailPage({ params }: AdminOrderDetailP
           </p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight">{order.orderNumber}</h1>
           <p className="mt-1 text-sm text-neutral-600">
-            Placed {formatOrderDate(order.createdAt)} · Cash on Delivery
+            Placed {formatOrderDate(order.createdAt)} · {paymentMethodLabel(order.paymentMethod)}
           </p>
         </div>
         <OrderStatusBadge status={order.status} />
@@ -103,6 +105,64 @@ export default async function AdminOrderDetailPage({ params }: AdminOrderDetailP
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
             <h2 className="text-sm font-semibold text-neutral-900">Status controls</h2>
             <OrderTransitionForm orderId={order.id} transitions={transitions} />
+          </section>
+
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-neutral-900">Payment</h2>
+              <PaymentStatusBadge status={order.paymentStatus} />
+            </div>
+            <dl className="mt-3 space-y-3 text-sm">
+              <div>
+                <dt className="text-neutral-500">Method</dt>
+                <dd className="font-medium text-neutral-900">
+                  {paymentMethodLabel(order.paymentMethod)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-neutral-500">Amount</dt>
+                <dd className="font-medium text-neutral-900">
+                  {order.paymentAmountPaisa
+                    ? `${formatOrderPaisa(order.paymentAmountPaisa)}${order.paymentCurrency ? ` ${order.paymentCurrency}` : ""}`
+                    : "Not required"}
+                </dd>
+              </div>
+              {order.paymentExpiresAt ? (
+                <div>
+                  <dt className="text-neutral-500">Payment window</dt>
+                  <dd className="font-medium text-neutral-900">
+                    Until {formatOrderDate(order.paymentExpiresAt)}
+                  </dd>
+                </div>
+              ) : null}
+              {order.paidAt ? (
+                <div>
+                  <dt className="text-neutral-500">Paid at</dt>
+                  <dd className="font-medium text-neutral-900">{formatOrderDate(order.paidAt)}</dd>
+                </div>
+              ) : null}
+              {order.paymentReference ? (
+                <div>
+                  <dt className="text-neutral-500">Gateway reference</dt>
+                  <dd className="break-all font-mono text-xs font-medium text-neutral-900">
+                    {order.paymentReference}
+                  </dd>
+                </div>
+              ) : null}
+              {order.paymentFailureReason ? (
+                <div>
+                  <dt className="text-neutral-500">Note</dt>
+                  <dd className="font-medium text-neutral-900">
+                    {order.paymentFailureReason.replaceAll("_", " ")}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+            {isOnlinePaymentMethod(order.paymentMethod) ? (
+              <p className="mt-3 text-xs text-neutral-500">
+                Only a verified {paymentMethodLabel(order.paymentMethod)} callback can mark this payment paid.
+              </p>
+            ) : null}
           </section>
 
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">

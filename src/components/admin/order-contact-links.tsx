@@ -1,3 +1,4 @@
+import { CopyButton } from "@/components/ui/copy-button";
 import { secondaryButtonClass } from "@/components/ui/form";
 
 interface OrderContactLinksProps {
@@ -38,7 +39,7 @@ export function OrderContactLinks({
     "Please confirm your details so we can proceed.";
 
   return (
-    <div className="mt-3 flex flex-wrap gap-2">
+    <div className="mt-3 flex flex-wrap items-center gap-2">
       <a
         href={whatsappHref}
         target="_blank"
@@ -62,6 +63,8 @@ export function OrderContactLinks({
           Email not provided
         </span>
       )}
+      <CopyButton value={phone} label="Copy phone" />
+      <CopyButton value={orderNumber} label="Copy order #" />
     </div>
   );
 }

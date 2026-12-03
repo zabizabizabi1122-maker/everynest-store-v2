@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 
 import { ConfirmDeleteButton } from "@/components/admin/confirm-delete-button";
+import { PendingSubmitButton } from "@/app/admin/settings/submit-button";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/ui/form";
 import { requirePermission } from "@/lib/auth";
 import { loadCategoryTree } from "@/lib/category-data";
@@ -166,9 +167,9 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               ))}
             </select>
           </div>
-          <button type="submit" className={secondaryButtonClass}>
+          <PendingSubmitButton variant="secondary" pendingLabel="Filtering…">
             Filter
-          </button>
+          </PendingSubmitButton>
           {search || categoryFilter ? (
             <Link href="/admin/products" className="text-sm font-medium text-neutral-600 hover:text-neutral-900">
               Clear
@@ -242,14 +243,18 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                             href={`/admin/products/${product.id}`}
                             className="text-sm font-medium text-[color:var(--brand)] hover:underline"
                           >
-                            edit
+                            Edit
                           </Link>
                           <form action={setProductActiveAction}>
                             <input type="hidden" name="id" value={product.id} />
                             <input type="hidden" name="active" value={product.is_active ? "false" : "true"} />
-                            <button type="submit" className="text-sm font-medium text-neutral-600 hover:text-neutral-900 hover:underline">
+                            <PendingSubmitButton
+                              variant="link"
+                              pendingLabel="Updating…"
+                              className="text-sm font-medium text-neutral-600 transition hover:text-neutral-900 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                            >
                               {product.is_active ? "Deactivate" : "Activate"}
-                            </button>
+                            </PendingSubmitButton>
                           </form>
                           {access.permissions.includes("products.delete") ? (
                             <form action={deleteProductAction}>

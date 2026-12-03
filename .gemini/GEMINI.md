@@ -1,67 +1,17 @@
-# GSD Methodology — Mission Control Rules
+# EveryNest & GSD Rules — Gemini / Antigravity Entrypoint
 
-> **Get Shit Done**: A spec-driven, context-engineered development methodology.
-> 
-> These rules enforce disciplined, high-quality autonomous development.
+## Canonical Sources (Read Order)
 
----
+1. **Product, Stack, Security & Database Rules:** [`AGENTS.md`](../AGENTS.md) and [`docs/DECISIONS.md`](../docs/DECISIONS.md) are the canonical specification for EveryNest (Next.js App Router, TypeScript strict, Tailwind CSS v4, Supabase PostgreSQL + RLS, integer-paisa PKR money, guest-only checkout, admin-only `/login`, and Easypaisa/JazzCash payments in [`docs/PAYMENTS.md`](../docs/PAYMENTS.md)).
+2. **GSD Workflow Rules:** [`PROJECT_RULES.md`](../PROJECT_RULES.md) governs optional GSD slash-command workflows (`/map`, `/plan`, `/execute`, `/verify`, `/pause`, `/resume`).
+   - **Important:** The GSD `.gsd/SPEC.md` Planning Lock applies **only** when executing a formal GSD milestone/phase workflow. Routine maintenance, bugfixing, testing, and configuration tasks follow `AGENTS.md` and `docs/DECISIONS.md` directly and are **not** blocked when `.gsd/SPEC.md` is absent.
+3. **Optional Gemini Adapter:** See [`adapters/GEMINI.md`](../adapters/GEMINI.md).
 
-## Canonical Rules
+## Shared Multi-Agent Guardrails
 
-**All canonical rules are in [PROJECT_RULES.md](../PROJECT_RULES.md).**
+- **Context hygiene:** Search before reading; use `StartLine`/`EndLine` on large files like `AGENTS.md` rather than loading entire >200-line files unnecessarily.
+- **Database safety:** Never run `db reset` or unapproved migrations against production. Preview remote migrations with `npm run db:push:dry` and verify the linked project (`zabi-store-dev` vs production) first.
+- **Shell discipline:** Use one command per invocation (do not chain with `&&` or `||` in PowerShell 5.1).
+- **Verification before done:** Capture real `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` outputs after your final edit.
 
-This file provides Gemini-specific integration. For the complete methodology, see PROJECT_RULES.md.
-
----
-
-## Core Principles
-
-1. **Plan Before You Build** — No code without specification
-2. **State Is Sacred** — Every action updates persistent memory
-3. **Context Is Limited** — Prevent degradation through hygiene
-4. **Verify Empirically** — No "trust me, it works"
-
----
-
-## Quick Reference
-
-```
-Before coding    → Check SPEC.md is FINALIZED
-Before file read → Search first, then targeted read
-After each task  → Update STATE.md
-After 3 failures → State dump + fresh session
-Before "Done"    → Empirical proof captured
-```
-
----
-
-## Workflow Integration
-
-These rules integrate with the GSD workflows:
-
-| Workflow | Rules Enforced |
-|----------|----------------|
-| `/map` | Updates ARCHITECTURE.md, STACK.md |
-| `/plan` | Enforces Planning Lock, creates ROADMAP |
-| `/execute` | Enforces State Persistence after each task |
-| `/verify` | Enforces Empirical Validation |
-| `/pause` | Triggers Context Hygiene state dump |
-| `/resume` | Loads state from STATE.md |
-
----
-
-## Gemini-Specific Tips
-
-For Gemini-specific enhancements, see [adapters/GEMINI.md](../adapters/GEMINI.md).
-
-Key recommendations:
-- **Flash** for quick iterations and simple edits
-- **Pro** for complex planning and analysis
-- Large context is available but **search-first** still applies
-
----
-
-*GSD Methodology adapted for Google Antigravity*
-*Canonical rules: [PROJECT_RULES.md](../PROJECT_RULES.md)*
-*Source: https://github.com/glittercowboy/get-shit-done*
-
+*Canonical app rules: [AGENTS.md](../AGENTS.md) | Workflow rules: [PROJECT_RULES.md](../PROJECT_RULES.md)*

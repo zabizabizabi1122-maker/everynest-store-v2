@@ -42,9 +42,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Admin sign in</h1>
-      <p className="mt-1.5 text-sm text-[color:var(--muted)]">
-        Sign in with a staff or administrator account to manage EveryNest.
+      <h1 className="text-3xl font-semibold tracking-tight">Welcome back</h1>
+      <p className="mt-2 text-sm leading-6 text-[color:var(--muted)]">
+        Sign in with your staff or administrator account.
       </p>
 
       <LoginForm nextPath={nextPath} notice={notice} />

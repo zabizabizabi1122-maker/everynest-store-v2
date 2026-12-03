@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import {
   Field,
@@ -23,23 +23,52 @@ import {
 } from "@/lib/checkout";
 import { formatPkr } from "@/lib/money";
 import { orderStatusLabel } from "@/lib/orders";
+import {
+  isOnlinePaymentMethod,
+  isSafeCheckoutNavigation,
+  paymentMethodLabel,
+  type OnlinePaymentMethod,
+  type PaymentMethod,
+} from "@/lib/payments/state";
 
 import { placeOrderAction } from "./actions";
 
+export interface CheckoutProviderOption {
+  method: OnlinePaymentMethod;
+  label: string;
+  description: string;
+}
+
+interface CheckoutFormProps {
+  /** Only providers that are both admin-enabled and fully configured server-side. */
+  providers: readonly CheckoutProviderOption[];
+}
+
 /**
- * Guest COD order form. Cart contents are rendered from the non-authoritative
- * client store; only variant ids and quantities are submitted. The Server
- * Action revalidates every line in `public.place_order`.
+ * Guest COD, Easypaisa and JazzCash order form. Cart contents are rendered from
+ * the non-authoritative client store; only variant ids and quantities are
+ * submitted. The Server Action revalidates every line, price and total before
+ * creating an order, and only a verified gateway callback can mark it paid.
  */
-export function CheckoutForm() {
+export function CheckoutForm({ providers }: CheckoutFormProps) {
   const { items, count, clear } = useCart();
   const [state, formAction, isPending] = useActionState(placeOrderAction, initialCheckoutState);
+  const onlineMethods = providers.map((provider) => provider.method);
+  const hasOnline = onlineMethods.length > 0;
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(() => {
+    const submitted = state.values?.paymentMethod;
+    return isOnlinePaymentMethod(submitted) && onlineMethods.includes(submitted)
+      ? submitted
+      : "cod";
+  });
   const keyInput = useRef<HTMLInputElement>(null);
   const itemsInput = useRef<HTMLInputElement>(null);
   const clearedOrder = useRef<string | null>(null);
 
   const totals = estimateCheckoutTotals(items);
   const orderId = state.order?.id ?? null;
+  const redirectUrl = state.redirectUrl;
+  const safeRedirect = redirectUrl ? isSafeCheckoutNavigation(redirectUrl) : false;
 
   useEffect(() => {
     if (!orderId || clearedOrder.current === orderId) return;
@@ -50,6 +79,20 @@ export function CheckoutForm() {
     if (keyInput.current) keyInput.current.value = "";
   }, [orderId, clear]);
 
+  useEffect(() => {
+    if (!state.resetKey) return;
+    if (keyInput.current) keyInput.current.value = "";
+  }, [state]);
+
+  useEffect(() => {
+    if (!redirectUrl || !safeRedirect) return;
+
+    // Leaves a short moment for the redirect panel to render, including the
+    // manual link for browsers that block scripted navigation.
+    const timer = window.setTimeout(() => window.location.assign(redirectUrl), 1200);
+    return () => window.clearTimeout(timer);
+  }, [redirectUrl, safeRedirect]);
+
   function prepareSubmit() {
     if (keyInput.current && keyInput.current.value === "") {
       keyInput.current.value = createIdempotencyKey();
@@ -59,7 +102,75 @@ export function CheckoutForm() {
     }
   }
 
+  function selectPaymentMethod(next: PaymentMethod) {
+    if (next === paymentMethod) return;
+    if (isOnlinePaymentMethod(next) && !onlineMethods.includes(next)) return;
+
+    setPaymentMethod(next);
+
+    // A checkout key is bound to the order payload and flow. Reusing it after
+    // switching methods would be rejected, so start a fresh key.
+    if (keyInput.current) keyInput.current.value = "";
+  }
+
   const errorFor = (name: string) => state.fieldErrors[name]?.[0];
+
+  if (state.order && redirectUrl) {
+    const order = state.order;
+
+    return (
+      <section
+        aria-labelledby="payment-redirect"
+        className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface)] p-6 text-center shadow-sm"
+      >
+        <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-sky-50 text-sky-700">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="size-6">
+            <path d="M12 3v12m0 0 4-4m-4 4-4-4" />
+            <path d="M5 21h14" />
+          </svg>
+        </span>
+        <h2 id="payment-redirect" className="mt-4 text-xl font-semibold text-[color:var(--foreground)]">
+          Continue to secure payment
+        </h2>
+        <p className="mx-auto mt-2 max-w-xl text-sm text-[color:var(--muted)]">{state.message}</p>
+
+        <dl className="mx-auto mt-5 max-w-md divide-y divide-[color:var(--border)] text-left text-sm">
+          <div className="flex items-center justify-between gap-4 py-2">
+            <dt className="text-[color:var(--muted)]">Order ID</dt>
+            <dd className="font-semibold text-[color:var(--foreground)]">{order.orderNumber}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 py-2">
+            <dt className="text-[color:var(--muted)]">Payment method</dt>
+            <dd className="font-semibold text-[color:var(--foreground)]">
+              {paymentMethodLabel(order.paymentMethod)}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 py-2">
+            <dt className="text-[color:var(--muted)]">Amount</dt>
+            <dd className="font-semibold text-[color:var(--foreground)]">
+              {formatDecimalPaisa(order.totalPaisa)}
+            </dd>
+          </div>
+        </dl>
+
+        {safeRedirect ? (
+          <>
+            <a href={redirectUrl} className={`${primaryButtonClass} mt-6`}>
+              Continue now
+            </a>
+            <p className="mt-3 text-xs text-[color:var(--muted)]">
+              You are being redirected automatically. If nothing happens, use the button above.
+            </p>
+          </>
+        ) : (
+          <p role="alert" className="mt-5 text-sm font-medium text-rose-700">
+            We could not verify the secure payment destination. Please contact support with your
+            order ID before trying again.
+          </p>
+        )}
+      </section>
+    );
+  }
 
   if (state.order) {
     const order = state.order;
@@ -93,6 +204,12 @@ export function CheckoutForm() {
             <dd className="font-semibold text-amber-700">{orderStatusLabel(order.status)}</dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-2">
+            <dt className="text-[color:var(--muted)]">Payment</dt>
+            <dd className="font-semibold text-[color:var(--foreground)]">
+              {paymentMethodLabel(order.paymentMethod)}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 py-2">
             <dt className="text-[color:var(--muted)]">Total</dt>
             <dd className="font-semibold text-[color:var(--foreground)]">
               {formatDecimalPaisa(order.totalPaisa)}
@@ -118,7 +235,9 @@ export function CheckoutForm() {
         </div>
 
         <p className="mt-4 text-xs text-[color:var(--muted)]">
-          Your order is pending admin verification. Payment is collected on delivery.
+          {isOnlinePaymentMethod(order.paymentMethod)
+            ? "Your order is marked paid only after the gateway sends a verified payment confirmation. Keep your order ID for support."
+            : "Your order is pending admin verification. Payment is collected on delivery."}
         </p>
         <Link href="/products" className={`${primaryButtonClass} mt-6`}>
           Continue shopping
@@ -155,7 +274,9 @@ export function CheckoutForm() {
 
         <h2 className="text-lg font-semibold">Your details</h2>
         <p className="mt-1 text-sm text-[color:var(--muted)]">
-          We deliver across Pakistan. Cash on delivery only — no card is required.
+          {hasOnline
+            ? "We deliver across Pakistan. Pay cash on delivery, Easypaisa or JazzCash — no account is required."
+            : "We deliver across Pakistan. Cash on delivery only right now — no account is required."}
         </p>
 
         <div className="mt-5 space-y-4">
@@ -287,25 +408,84 @@ export function CheckoutForm() {
 
         <fieldset className="mt-6 rounded-xl border border-[color:var(--border)] bg-[color:var(--background)] p-4">
           <legend className="px-1 text-sm font-semibold text-[color:var(--foreground)]">Payment method</legend>
-          <label className="flex items-center gap-3 text-sm text-[color:var(--foreground)]">
-            <input type="radio" name="paymentMethod" value="cod" checked readOnly className="accent-[color:var(--brand)]" />
-            <span>
-              Cash on Delivery (COD)
-              <span className="block text-xs text-[color:var(--muted)]">Pay the delivery rider when your order arrives.</span>
-            </span>
-          </label>
+
+          <div className="mt-1 space-y-3">
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition ${
+                paymentMethod === "cod"
+                  ? "border-[color:var(--primary)] bg-[color:var(--surface)]"
+                  : "border-transparent"
+              }`}
+            >
+              <input
+                type="radio"
+                name="paymentMethod"
+                value="cod"
+                checked={paymentMethod === "cod"}
+                onChange={() => selectPaymentMethod("cod")}
+                disabled={isPending}
+                className="mt-1 accent-[color:var(--brand)]"
+              />
+              <span className="text-[color:var(--foreground)]">
+                Cash on Delivery (COD)
+                <span className="block text-xs text-[color:var(--muted)]">
+                  Pay the delivery rider when your order arrives.
+                </span>
+              </span>
+            </label>
+
+            {providers.map((provider) => (
+              <label
+                key={provider.method}
+                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition ${
+                  paymentMethod === provider.method
+                    ? "border-[color:var(--primary)] bg-[color:var(--surface)]"
+                    : "border-transparent"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value={provider.method}
+                  checked={paymentMethod === provider.method}
+                  onChange={() => selectPaymentMethod(provider.method)}
+                  disabled={isPending}
+                  className="mt-1 accent-[color:var(--brand)]"
+                />
+                <span className="text-[color:var(--foreground)]">
+                  {provider.label}
+                  <span className="block text-xs text-[color:var(--muted)]">
+                    {provider.description} We never see or store your wallet PIN or card details.
+                  </span>
+                </span>
+              </label>
+            ))}
+            {!hasOnline ? (
+              <p className="rounded-lg border border-dashed border-[color:var(--border)] p-3 text-xs text-[color:var(--muted)]">
+                Online payment is not configured right now. Cash on delivery is available.
+              </p>
+            ) : null}
+          </div>
         </fieldset>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <button type="submit" className={primaryButtonClass} disabled={isPending}>
-            {isPending ? "Submitting order…" : `Submit order · ${formatPkr(totals.total)}`}
+            {isPending
+              ? isOnlinePaymentMethod(paymentMethod)
+                ? "Starting secure payment…"
+                : "Submitting order…"
+              : isOnlinePaymentMethod(paymentMethod)
+                ? `Continue to ${paymentMethodLabel(paymentMethod)} · ${formatPkr(totals.total)}`
+                : `Submit order · ${formatPkr(totals.total)}`}
           </button>
           <Link href="/cart" className={secondaryButtonClass}>
             Back to cart
           </Link>
         </div>
         <p className="mt-3 text-xs text-[color:var(--muted)]">
-          Submitting does not confirm the order. Our admin team will contact you to verify it first.
+          {isOnlinePaymentMethod(paymentMethod)
+            ? "Your order is created when you continue, but it is marked paid only after the gateway sends a verified payment confirmation."
+            : "Submitting does not confirm the order. Our admin team will contact you to verify it first."}
         </p>
       </form>
 

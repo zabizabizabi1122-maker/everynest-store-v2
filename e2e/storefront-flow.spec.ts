@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 /**
  * End-to-end flow after the guest-checkout change:
- *   browse → select a variant → add to cart → place a COD order without an
- *   account → admin sees and verifies the order in /admin/orders
+ *   browse → select an in-stock variant → add to cart → place a COD order
+ *   without an account → admin sees and verifies the order in /admin/orders
  *
  * Environment:
  *   E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD  staff/admin account
@@ -16,47 +16,76 @@ async function signInAdmin(page: Page, email: string, password: string): Promise
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: /sign in to admin/i }).click();
+  await page.getByRole("button", { name: /^sign in$/i }).click();
   await expect(page).not.toHaveURL(/\/login/, { timeout: 20_000 });
   await expect(page).toHaveURL(/\/admin/, { timeout: 20_000 });
+}
+
+async function selectInStockProductAndVariant(page: Page): Promise<void> {
+  await page.goto("/products");
+  const links = page.locator('a[href^="/products/"]');
+  await expect(links.first()).toBeVisible();
+
+  const hrefs = await links.evaluateAll((anchors) =>
+    Array.from(
+      new Set(
+        anchors
+          .map((anchor) => anchor.getAttribute("href"))
+          .filter((href): href is string => Boolean(href && href.startsWith("/products/"))),
+      ),
+    ),
+  );
+
+  for (const href of hrefs) {
+    await page.goto(href);
+    await expect(page).toHaveURL(/\/products\/[a-z0-9-]+/);
+
+    const addButton = page.getByRole("button", { name: /add to cart/i });
+    const groups = page.getByRole("radiogroup");
+    const groupCount = await groups.count();
+
+    if (groupCount > 0) {
+      for (let i = 0; i < groupCount; i += 1) {
+        const enabledRadios = groups.nth(i).getByRole("radio", { disabled: false });
+        if ((await enabledRadios.count()) > 0) {
+          await enabledRadios.first().click();
+        }
+      }
+    }
+
+    if ((await addButton.count()) > 0 && (await addButton.isVisible()) && (await addButton.isEnabled())) {
+      await addButton.click();
+      return;
+    }
+  }
+
+  throw new Error("No in-stock product variant was found on /products.");
 }
 
 test("guest places a COD order that admin can verify", async ({ page, browser }) => {
   const adminEmail = process.env.E2E_ADMIN_EMAIL;
   const adminPassword = process.env.E2E_ADMIN_PASSWORD;
 
-  // 1. Browse the catalogue as a guest — no sign-in or sign-up step exists.
-  await page.goto("/products");
-  const firstProduct = page.locator('a[href^="/products/"]').first();
-  await expect(firstProduct).toBeVisible();
-  await firstProduct.click();
-  await expect(page).toHaveURL(/\/products\/[a-z0-9-]+/);
-
-  // 2. Select every variant attribute, then add to cart. The product page is
-  // streamed, so wait for the interactive panel before counting the groups.
-  const addButton = page.getByRole("button", { name: /add to cart/i });
-  await expect(addButton).toBeVisible();
-  const groups = page.getByRole("radiogroup");
-  const groupCount = await groups.count();
-  for (let i = 0; i < groupCount; i += 1) {
-    await groups.nth(i).getByRole("radio", { disabled: false }).first().click();
-  }
-  await expect(addButton).toBeEnabled();
-  await addButton.click();
+  // 1-2. Browse as a guest and add the first available in-stock variant to cart.
+  await selectInStockProductAndVariant(page);
 
   // 3. Continue to checkout. Adding an item opens the drawer automatically;
-  // click the header button only when it is not already open.
+  // wait briefly for it before falling back to the header button.
   const cartDialog = page.getByRole("dialog");
-  if ((await cartDialog.count()) === 0) {
+  try {
+    await cartDialog.waitFor({ state: "visible", timeout: 3_000 });
+  } catch {
     await page.getByRole("button", { name: /open cart/i }).click();
+    await expect(cartDialog).toBeVisible();
   }
   await cartDialog.getByRole("link", { name: /checkout/i }).click();
   await expect(page).toHaveURL(/\/checkout/);
   await expect(page.getByText(/no account needed/i)).toBeVisible();
 
   // 4. Fill the guest delivery and verification details, then submit.
+  const uniqueSuffix = String(Date.now()).slice(-7);
   await page.getByLabel(/full name/i).fill("E2E Shopper");
-  await page.getByLabel(/mobile number/i).fill("03001234567");
+  await page.getByLabel(/mobile number/i).fill(`0300${uniqueSuffix}`);
   await page.getByLabel(/email address/i).fill("e2e-shopper@example.test");
   await page.getByLabel(/city/i).fill("Lahore");
   await page.getByLabel(/delivery address/i).fill("12 E2E Test Street, Garden Town");

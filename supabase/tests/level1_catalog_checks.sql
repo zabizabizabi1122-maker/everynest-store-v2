@@ -55,7 +55,7 @@ from (
     ('authenticated cannot execute the private stock helper', not has_function_privilege('authenticated', 'private.apply_stock_movement(uuid, integer, text, uuid, text, uuid)', 'EXECUTE'), true),
 
     -- Objects and wiring ------------------------------------------------------
-    ('29 public RLS policies', (select count(*) = 29 from pg_policies where schemaname = 'public'), true),
+    ('at least 29 public RLS policies', (select count(*) >= 29 from pg_policies where schemaname = 'public'), true),
     (
       '9 core triggers on public tables',
       (

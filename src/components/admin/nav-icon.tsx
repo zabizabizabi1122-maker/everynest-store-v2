@@ -7,6 +7,7 @@ export type AdminNavIconName =
   | "inventory"
   | "suppliers"
   | "orders"
+  | "payments"
   | "customers"
   | "reports"
   | "coupons"
@@ -61,6 +62,13 @@ const PATHS: Record<AdminNavIconName, ReactNode> = {
     <>
       <path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z" />
       <path d="M9 7h6M9 11h6M9 15h4" />
+    </>
+  ),
+  payments: (
+    <>
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+      <path d="M2.5 9.5h19" />
+      <path d="M6 14.5h3.5" />
     </>
   ),
   customers: (

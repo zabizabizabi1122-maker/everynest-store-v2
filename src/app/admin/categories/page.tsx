@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 
 import { ConfirmDeleteButton } from "@/components/admin/confirm-delete-button";
+import { PendingSubmitButton } from "@/app/admin/settings/submit-button";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/ui/form";
 import { requirePermission } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -198,9 +199,13 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
                           <form action={setCategoryActiveAction}>
                             <input type="hidden" name="id" value={category.id} />
                             <input type="hidden" name="active" value={category.is_active ? "false" : "true"} />
-                            <button type="submit" className="text-sm font-medium text-neutral-600 hover:text-neutral-900 hover:underline">
+                            <PendingSubmitButton
+                              variant="link"
+                              pendingLabel="Updating…"
+                              className="text-sm font-medium text-neutral-600 transition hover:text-neutral-900 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                            >
                               {category.is_active ? "Deactivate" : "Activate"}
-                            </button>
+                            </PendingSubmitButton>
                           </form>
                           {access.permissions.includes("categories.delete") ? (
                             <form action={deleteCategoryAction}>

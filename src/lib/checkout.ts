@@ -3,6 +3,11 @@ import { z } from "zod";
 import { MAX_CART_ITEMS, MAX_CART_QUANTITY, type CartItem } from "@/lib/cart";
 import { initialFormState, type FormActionState } from "@/lib/form-state";
 import { formatPkr } from "@/lib/money";
+import {
+  paymentAccessTokenSchema,
+  paymentMethodSchema,
+  paymentStatusSchema,
+} from "@/lib/payments/state";
 import { pakistaniPhoneSchema, uuidSchema } from "@/lib/validators";
 
 /**
@@ -27,6 +32,10 @@ export const DISCOUNT_PAISA = 0n;
 export const GUEST_ORDER_CONFIRMATION_MESSAGE =
   "Your order has been received successfully. Our Admin team will contact you through your provided phone number or email to verify your order.";
 
+/** Shown while redirecting a guest to Easypaisa/JazzCash hosted checkout. */
+export const ONLINE_PAYMENT_REDIRECT_MESSAGE =
+  "Your order has been created. Complete the secure payment on the next screen to confirm it. We never see or store your wallet PIN or card details.";
+
 export const CHECKOUT_MAX_ITEMS = MAX_CART_ITEMS;
 export const CHECKOUT_MAX_QUANTITY = MAX_CART_QUANTITY;
 
@@ -40,6 +49,7 @@ export const checkoutItemSchema = z
 export const checkoutInputSchema = z
   .object({
     idempotencyKey: uuidSchema,
+    paymentMethod: paymentMethodSchema.default("cod"),
     items: z.array(checkoutItemSchema).min(1).max(CHECKOUT_MAX_ITEMS),
     customerName: z.string().trim().min(2).max(100),
     phone: pakistaniPhoneSchema,
@@ -83,6 +93,11 @@ export const placeOrderResultSchema = z
     shippingPaisa: decimalPaisaSchema,
     discountPaisa: decimalPaisaSchema,
     totalPaisa: decimalPaisaSchema,
+    paymentMethod: paymentMethodSchema,
+    paymentStatus: paymentStatusSchema,
+    paymentAmountPaisa: decimalPaisaSchema.nullable(),
+    paymentAccessToken: paymentAccessTokenSchema.nullable(),
+    paymentExpiresAt: z.string().min(1).nullable(),
     customerName: z.string().min(1),
     phone: z.string().min(1),
     email: z.string().nullable(),
@@ -93,18 +108,68 @@ export const placeOrderResultSchema = z
     createdAt: z.string().min(1),
     items: z.array(checkoutResultItemSchema).min(1),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.paymentMethod === "cod") {
+      if (value.paymentStatus !== "not_required") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["paymentStatus"],
+          message: "COD orders do not carry an online payment status.",
+        });
+      }
+      return;
+    }
+
+    if (value.paymentStatus === "not_required") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["paymentStatus"],
+        message: "Online orders require a payment status.",
+      });
+    }
+
+    if (value.paymentAmountPaisa === null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["paymentAmountPaisa"],
+        message: "Online orders require a snapshotted amount.",
+      });
+    }
+
+    if (!value.paymentAccessToken) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["paymentAccessToken"],
+        message: "Online orders require a result token.",
+      });
+    }
+
+    if (!value.paymentExpiresAt) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["paymentExpiresAt"],
+        message: "Online orders require an expiry.",
+      });
+    }
+  });
 
 export type PlaceOrderResult = z.infer<typeof placeOrderResultSchema>;
 
 export interface CheckoutActionState extends FormActionState {
   /** Only set after a validated database response; never from client input. */
   order: PlaceOrderResult | null;
+  /** Server-built same-origin payment route. The form validates it before navigating. */
+  redirectUrl: string | null;
+  /** Tells the browser to discard the idempotency key after a failed checkout. */
+  resetKey: boolean;
 }
 
 export const initialCheckoutState: CheckoutActionState = {
   ...initialFormState,
   order: null,
+  redirectUrl: null,
+  resetKey: false,
 };
 
 /**
@@ -156,6 +221,8 @@ export function describeCheckoutError(code: string | undefined): string {
       return "There is not enough stock for an item in your cart. Please review and try again.";
     case "P0004":
       return "You have placed too many orders recently. Please wait before trying again.";
+    case "P0006":
+      return "This payment link is no longer valid. Please start a new checkout.";
     case "23514":
       return "The order could not be placed because it breaks a store rule.";
     case "23505":

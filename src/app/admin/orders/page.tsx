@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import Link from "next/link";
 
+import { CopyButton } from "@/components/ui/copy-button";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui/form";
 import { OrderStatusBadge } from "@/components/ui/order-status";
+import { PaymentStatusBadge } from "@/components/ui/payment-status";
 import { requirePermission } from "@/lib/auth";
 import { ORDER_PAGE_SIZE, loadOrderList } from "@/lib/order-data";
+import { paymentMethodShortLabel } from "@/lib/payments/state";
 import {
   formatOrderDate,
   formatOrderPaisa,
@@ -58,8 +61,15 @@ export default async function AdminOrdersPage({ searchParams }: AdminOrdersPageP
   const page = parsePage(params.page);
   const search = parseSearch(params.q);
 
-  const result = await loadOrderList({ page, status, search });
-  const total = Number(result.total);
+  let result: Awaited<ReturnType<typeof loadOrderList>> | null = null;
+  let loadError = false;
+  try {
+    result = await loadOrderList({ page, status, search });
+  } catch {
+    loadError = true;
+  }
+
+  const total = result ? Number(result.total) : 0;
   const pageCount = Math.max(1, Math.ceil(total / ORDER_PAGE_SIZE));
 
   return (
@@ -71,7 +81,7 @@ export default async function AdminOrdersPage({ searchParams }: AdminOrdersPageP
           </p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight">Orders</h1>
           <p className="mt-1 text-sm text-neutral-600">
-            Review COD orders and move them through the fulfilment steps.
+            Review Cash on Delivery, Easypaisa and JazzCash orders, then move them through fulfilment.
           </p>
         </div>
         <Link href="/admin" className={secondaryButtonClass}>
@@ -137,7 +147,24 @@ export default async function AdminOrdersPage({ searchParams }: AdminOrdersPageP
       </nav>
 
       <section className="mt-5 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
-        {result.orders.length === 0 ? (
+        {result === null ? (
+          <div className="p-10 text-center">
+            <p className="text-sm font-medium text-neutral-700">
+              {loadError
+                ? "We could not load orders right now."
+                : "Orders are unavailable right now."}
+            </p>
+            <p className="mt-1 text-sm text-neutral-500">
+              Please refresh the page. If this keeps happening, contact support.
+            </p>
+            <Link
+              href="/admin/orders"
+              className={`${secondaryButtonClass} mt-4 inline-flex`}
+            >
+              Try again
+            </Link>
+          </div>
+        ) : result.orders.length === 0 ? (
           <p className="p-10 text-center text-sm text-neutral-600">
             {search
               ? "No orders match your search."
@@ -155,6 +182,7 @@ export default async function AdminOrdersPage({ searchParams }: AdminOrdersPageP
                   <th scope="col" className="px-5 py-3 font-semibold">City</th>
                   <th scope="col" className="px-5 py-3 font-semibold">Placed</th>
                   <th scope="col" className="px-5 py-3 font-semibold">Total</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">Payment</th>
                   <th scope="col" className="px-5 py-3 font-semibold">Status</th>
                   <th scope="col" className="px-5 py-3 text-right font-semibold">Details</th>
                 </tr>
@@ -162,12 +190,30 @@ export default async function AdminOrdersPage({ searchParams }: AdminOrdersPageP
               <tbody className="divide-y divide-neutral-100">
                 {result.orders.map((order) => (
                   <tr key={order.id} className="transition hover:bg-neutral-50">
-                    <td className="px-5 py-4 font-medium text-neutral-900">{order.orderNumber}</td>
+                    <td className="px-5 py-4 font-medium text-neutral-900">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/admin/orders/${order.id}`}
+                          className="text-[color:var(--brand)] hover:underline"
+                        >
+                          {order.orderNumber}
+                        </Link>
+                        <CopyButton value={order.orderNumber} label="Copy" />
+                      </div>
+                    </td>
                     <td className="px-5 py-4 text-neutral-700">{order.customerName}</td>
                     <td className="px-5 py-4 text-neutral-600">{order.city}</td>
                     <td className="px-5 py-4 text-neutral-600">{formatOrderDate(order.createdAt)}</td>
                     <td className="px-5 py-4 font-semibold text-neutral-900">
                       {formatOrderPaisa(order.totalPaisa)}
+                    </td>
+                    <td className="px-5 py-4">
+                      <p className="text-xs font-medium text-neutral-700">
+                        {paymentMethodShortLabel(order.paymentMethod)}
+                      </p>
+                      <div className="mt-1">
+                        <PaymentStatusBadge status={order.paymentStatus} />
+                      </div>
                     </td>
                     <td className="px-5 py-4">
                       <OrderStatusBadge status={order.status} />

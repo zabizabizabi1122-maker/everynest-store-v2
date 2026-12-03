@@ -404,7 +404,8 @@ Enforce transitions in database functions, not direct table updates:
 - No application role has direct `UPDATE` privilege on orders. All status changes go through `public.transition_order_status`.
 
 ### Checkout rules
-- Payment method in v1: **Cash on Delivery (COD) only**. Do not add a payment gateway.
+- Payment methods: **Cash on Delivery (COD)** by default and **SafePay hosted checkout** for online payment. Never add card fields, never store card data, and never trust a browser-supplied amount or payment status.
+- COD orders start `not_required`. SafePay orders start `awaiting_payment`; only a signature-verified SafePay webhook may set `paid`. The result page is display-only.
 - Shipping charge is configurable in one documented server-side configuration source and defaults to free (`0` paisa). Store the actual shipping amount on the order.
 - Discount defaults to zero in guest checkout. The coupon feature remains in the database for admin use but is hidden in the guest storefront because it required a customer account.
 - Validate all server inputs with Zod before calling the database RPC, and validate critical business rules again inside the database function.
@@ -694,7 +695,7 @@ Do not claim end-to-end or database security coverage unless the relevant tests 
 ## 13. Out of scope for version 1
 
 Do not implement these in the core build unless separately approved:
-- Online card/payment gateway.
+- Additional payment gateways beyond Easypaisa and JazzCash hosted checkout.
 - Delivery partner integration.
 - Multi-vendor sellers/marketplace.
 - Email/SMS/WhatsApp notifications.
@@ -702,7 +703,7 @@ Do not implement these in the core build unless separately approved:
 - Multi-language UI.
 - Complex ERP/accounting integrations.
 
-The only payment method in v1 is Cash on Delivery.
+The payment methods in v1 are Cash on Delivery, Easypaisa, and JazzCash.
 
 ## 14. Supabase development and deployment safety
 

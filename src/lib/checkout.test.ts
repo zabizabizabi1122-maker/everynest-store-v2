@@ -155,6 +155,11 @@ describe("placeOrderResultSchema", () => {
     shippingPaisa: "0",
     discountPaisa: "0",
     totalPaisa: "309800",
+    paymentMethod: "cod",
+    paymentStatus: "not_required",
+    paymentAmountPaisa: null,
+    paymentAccessToken: null,
+    paymentExpiresAt: null,
     customerName: "Ayesha Khan",
     phone: "+923001234567",
     email: "ayesha@example.com",
@@ -183,5 +188,40 @@ describe("placeOrderResultSchema", () => {
     expect(placeOrderResultSchema.safeParse({ ...result, totalPaisa: 309800 }).success).toBe(false);
     expect(placeOrderResultSchema.safeParse({ ...result, orderNumber: "1" }).success).toBe(false);
     expect(placeOrderResultSchema.safeParse({ ...result, items: [] }).success).toBe(false);
+  });
+
+  it("accepts an Easypaisa payment snapshot from the database", () => {
+    const easypaisa = {
+      ...result,
+      paymentMethod: "easypaisa",
+      paymentStatus: "awaiting_payment",
+      paymentAmountPaisa: "309800",
+      paymentAccessToken: "a".repeat(64),
+      paymentExpiresAt: "2026-11-20T12:30:00Z",
+    };
+
+    const parsed = placeOrderResultSchema.parse(easypaisa);
+    expect(parsed.paymentMethod).toBe("easypaisa");
+    expect(parsed.paymentAmountPaisa).toBe("309800");
+    expect(parsed.paymentAccessToken).toHaveLength(64);
+  });
+
+  it("rejects payment fields that do not match the database contract", () => {
+    expect(
+      placeOrderResultSchema.safeParse({
+        ...result,
+        paymentMethod: "jazzcash",
+        paymentStatus: "awaiting_payment",
+        paymentAmountPaisa: "309800",
+        paymentAccessToken: "not-a-token",
+      }).success,
+    ).toBe(false);
+    expect(
+      placeOrderResultSchema.safeParse({
+        ...result,
+        paymentMethod: "jazzcash",
+        paymentStatus: "not_required",
+      }).success,
+    ).toBe(false);
   });
 });

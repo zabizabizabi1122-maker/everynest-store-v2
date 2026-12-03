@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import Link from "next/link";
 
+import { PendingSubmitButton } from "@/app/admin/settings/submit-button";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/ui/form";
 import { requirePermission } from "@/lib/auth";
 import { isAdminRole } from "@/lib/roles";
@@ -170,14 +171,18 @@ export default async function SuppliersPage({ searchParams }: SuppliersPageProps
                             href={`/admin/suppliers/${supplier.id}`}
                             className="text-sm font-medium text-[color:var(--brand)] hover:underline"
                           >
-                            edit
+                            Edit
                           </Link>
                           <form action={setSupplierActiveAction}>
                             <input type="hidden" name="id" value={supplier.id} />
                             <input type="hidden" name="active" value={supplier.is_active ? "false" : "true"} />
-                            <button type="submit" className="text-sm font-medium text-neutral-600 hover:text-neutral-900 hover:underline">
+                            <PendingSubmitButton
+                              variant="link"
+                              pendingLabel="Updating…"
+                              className="text-sm font-medium text-neutral-600 transition hover:text-neutral-900 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                            >
                               {supplier.is_active ? "Deactivate" : "Activate"}
-                            </button>
+                            </PendingSubmitButton>
                           </form>
                         </div>
                       </td>

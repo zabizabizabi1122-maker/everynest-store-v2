@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { formatDecimalPaisa } from "@/lib/checkout";
 import { initialFormState, type FormActionState } from "@/lib/form-state";
+import { paymentMethodSchema, paymentStatusSchema } from "@/lib/payments/state";
 import { uuidSchema } from "@/lib/validators";
 
 /**
@@ -52,6 +53,8 @@ export const orderSummarySchema = z
     orderNumber: z.string().regex(/^ZS-[0-9]{6}-[0-9]+$/, "Unexpected order number."),
     status: orderStatusSchema,
     totalPaisa: decimalPaisaSchema,
+    paymentMethod: paymentMethodSchema,
+    paymentStatus: paymentStatusSchema,
     customerName: z.string().min(1),
     city: z.string().min(1),
     itemCount: z.number().int().nonnegative(),
@@ -79,6 +82,14 @@ export const orderDetailSchema = z
     shippingPaisa: decimalPaisaSchema,
     discountPaisa: decimalPaisaSchema,
     totalPaisa: decimalPaisaSchema,
+    paymentMethod: paymentMethodSchema,
+    paymentStatus: paymentStatusSchema,
+    paymentAmountPaisa: decimalPaisaSchema.nullable(),
+    paymentCurrency: z.literal("PKR").nullable(),
+    paymentExpiresAt: z.string().min(1).nullable(),
+    paidAt: z.string().min(1).nullable(),
+    paymentReference: z.string().min(1).nullable(),
+    paymentFailureReason: z.string().max(200).nullable(),
     customerName: z.string().min(1),
     phone: z.string().min(1),
     email: z.string().nullable(),

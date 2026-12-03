@@ -27,6 +27,14 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  experimental: {
+    // Product image uploads allow files up to 5 MB; the default 1 MB Server
+    // Action body limit rejects them before the action can validate the file.
+    // Leave a little headroom for multipart overhead.
+    serverActions: {
+      bodySizeLimit: "6mb",
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {

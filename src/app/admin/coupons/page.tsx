@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 
+import { PendingSubmitButton } from "@/app/admin/settings/submit-button";
 import { requirePermission } from "@/lib/auth";
 import { formatDecimalPaisa } from "@/lib/checkout";
 import { createClient } from "@/lib/supabase/server";
@@ -109,9 +110,9 @@ export default async function AdminCouponsPage({
                         <form action={setCouponActiveAction}>
                           <input type="hidden" name="id" value={coupon.id} />
                           <input type="hidden" name="active" value={coupon.is_active ? "false" : "true"} />
-                          <button type="submit" className="text-sm font-medium text-[color:var(--brand)] hover:underline">
+                          <PendingSubmitButton variant="link" pendingLabel="Updating…">
                             {coupon.is_active ? "Deactivate" : "Activate"}
-                          </button>
+                          </PendingSubmitButton>
                         </form>
                       </td>
                     </tr>

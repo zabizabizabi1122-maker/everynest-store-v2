@@ -106,7 +106,7 @@ export function parseCategorySchemaText(text: string): SchemaResult {
 }
 
 /** Converts validated attributes to a JSONB-safe value for Supabase. */
-export function toSchemaJson(attributes: readonly CategoryAttribute[]): Json {
+export function toSchemaJson(attributes: readonly CategoryAttribute[]): NonNullable<Json> {
   return attributes.map((attribute) => ({
     key: attribute.key,
     label: attribute.label,

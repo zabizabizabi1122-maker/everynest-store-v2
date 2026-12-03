@@ -1,14 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
+
+import { loadCheckoutProviders } from "@/lib/payments/provider-data";
 
 import { CheckoutForm } from "./checkout-form";
 
 export const metadata: Metadata = {
   title: "Order now · EveryNest",
-  description: "Place a cash-on-delivery order at EveryNest without creating an account.",
+  description: "Place a cash-on-delivery, Easypaisa or JazzCash order at EveryNest without creating an account.",
 };
 
-export default function CheckoutPage() {
+export const instant = false;
+
+export default async function CheckoutPage() {
+  // Provider settings live in the database, so this page must render per request.
+  await connection();
+
+  const providers = await loadCheckoutProviders();
+  const available = providers
+    .filter((provider) => provider.available)
+    .map(({ method, label, description }) => ({ method, label, description }));
+
   return (
     <div className="mx-auto w-full max-w-5xl px-6 pb-20 pt-10">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-[color:var(--muted)]">
@@ -27,7 +40,7 @@ export default function CheckoutPage() {
       </header>
 
       <div className="mt-8">
-        <CheckoutForm />
+        <CheckoutForm providers={available} />
       </div>
     </div>
   );

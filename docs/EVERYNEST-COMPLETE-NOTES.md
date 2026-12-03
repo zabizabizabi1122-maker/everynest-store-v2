@@ -16,7 +16,8 @@ The project has two primary surfaces:
    - Product detail
    - Cart
    - Checkout
-   - Guest browsing, cart and guest COD checkout (customer accounts removed)
+   - Guest browsing, cart, COD checkout and optional SafePay hosted payments
+     (customer accounts removed)
 2. **Admin panel**
    - Dashboard
    - Orders
@@ -123,6 +124,9 @@ The app uses a **server-first data pattern**:
 - Admin management and password reset use the Supabase service-role client after normal guards.
 - Checkout is guest-only under the approved current model; customer accounts are
   removed. Admin authentication is still required for staff/admin areas.
+- Cash on Delivery is the default payment method. SafePay hosted checkout is
+  optional; only a signature-verified SafePay webhook can mark an order paid,
+  and the display-only result page cannot mutate payment state.
 
 ---
 
